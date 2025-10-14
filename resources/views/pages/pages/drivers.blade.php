@@ -45,8 +45,8 @@
                         <table id="drivers-table" class="table text-nowrap table-hover table-striped">
                             <thead>
                                 <tr>
-                                    <th scope="col" id="checkCol"><input class="form-check-input" type="checkbox"
-                                            id="selectAllDrivers" aria-label="Select All"></th>
+                                    <th scope="col" id="checkCol" class="no-sort"><input class="form-check-input"
+                                            type="checkbox" id="selectAllDrivers" aria-label="Select All"></th>
                                     <th scope="col" id="driverCol">{{ __('messages.driver') }}</th>
                                     <th scope="col" id="percentageCol">{{ __('messages.default_percentage') }}</th>
                                     <th scope="col" id="rentalCol">{{ __('messages.default_rental_price') }}</th>
@@ -57,11 +57,23 @@
                             <tbody>
                                 <td id="checkResult"><input class="form-check-input" type="checkbox" id="checkboxResult"
                                         value="" aria-label="..."></td>
-                                <td id="driverResult"></td>
-                                <td id="percentageResult"></td>
-                                <td id="rentalResult"></td>
-                                <td id="rentalResult"></td>
-                                <td id="actionResult"></td>
+                                <td id="driverResult">test</td>
+                                <td id="percentageResult">25%</td>
+                                <td id="rentalResult">60$</td>
+                                <td id="byResult">Ismail Merdjaoui</td>
+                                <td id="actionResult">
+                                    <div class="hstack gap-2 fs-15">
+                                        <a aria-label="anchor" href="javascript:void(0);"
+                                            class="btn btn-icon waves-effect waves-light btn-sm btn-success-light rounded-circle"><i
+                                                class="ri-phone-line"></i></a>
+                                        <a aria-label="anchor" href="javascript:void(0);"
+                                            class="btn btn-icon waves-effect waves-light btn-sm btn-primary-light rounded-circle"><i
+                                                class="ri-edit-line"></i></a>
+                                        <a aria-label="anchor" href="javascript:void(0);"
+                                            class="btn btn-icon btn-wave waves-effect waves-light btn-sm btn-danger-light rounded-circle"><i
+                                                class="ri-delete-bin-line"></i></a>
+                                    </div>
+                                </td>
                             </tbody>
                         </table>
                         <!-- Pagination -->
@@ -90,7 +102,8 @@
         </div>
     </div>
 
-    <div class="modal fade" id="edit-driver-modal" tabindex="-1" aria-labelledby="editDriverModalLabel" aria-hidden="true">
+    <div class="modal fade" id="edit-driver-modal" tabindex="-1" aria-labelledby="editDriverModalLabel"
+        aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -142,6 +155,13 @@
             </div>
         </div>
     </div>
+
+    <style>
+        /* Ensure no sorting arrow appears for no-sort class */
+        th.no-sort::after {
+            display: none !important;
+        }
+    </style>
 @endsection
 
 @section('scripts')
@@ -150,4 +170,139 @@
     <script src="https://cdn.datatables.net/responsive/2.3.0/js/dataTables.responsive.min.js"></script>
     <script src="https://cdn.datatables.net/buttons/2.2.3/js/dataTables.buttons.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        $(document).ready(function() {
+            const table = $('#drivers-table').DataTable({
+                processing: true,
+                serverSide: true,
+                ajax: '{{ route('drivers.data') }}',
+                columns: [{
+                        data: 'checkbox',
+                        name: 'checkbox',
+                        orderable: false, // Disable sorting for checkCol
+                        searchable: false
+                    },
+                    {
+                        data: 'driver_name',
+                        name: 'driver_name',
+                        orderable: false
+                    },
+                    {
+                        data: 'default_percentage',
+                        name: 'default_percentage',
+                        orderable: false
+                    },
+                    {
+                        data: 'default_rental_price',
+                        name: 'default_rental_price',
+                        orderable: false
+                    },
+                    {
+                        data: 'added_by_name',
+                        name: 'added_by_name',
+                        orderable: false
+                    },
+                    {
+                        data: 'action',
+                        name: 'action',
+                        orderable: false,
+                        searchable: false
+                    }
+                ],
+                dom: 't', // Remove default search and pagination
+            });
+
+            // Custom search
+            $('#custom-search-input').on('keyup', function() {
+                table.search(this.value).draw();
+            });
+
+            // Custom pagination
+            $('#tableFooterpagination').on('click', '.page-link', function(e) {
+                e.preventDefault();
+                const pageLink = $(this);
+                if (pageLink.attr('aria-label') === 'Previous') {
+                    table.page('previous').draw('page');
+                } else if (pageLink.attr('aria-label') === 'Next') {
+                    table.page('next').draw('page');
+                } else {
+                    const page = parseInt(pageLink.text());
+                    if (!isNaN(page)) {
+                        table.page(page - 1).draw('page');
+                    }
+                }
+            });
+
+            // Select all checkboxes
+            $('#selectAllDrivers').on('change', function() {
+                const isChecked = $(this).is(':checked');
+                $('.select-driver-checkbox').prop('checked', isChecked);
+                toggleDeleteSelectedButton();
+            });
+
+            // Toggle delete button visibility
+            $('#drivers-table').on('change', '.select-driver-checkbox', function() {
+                toggleDeleteSelectedButton();
+            });
+
+            function toggleDeleteSelectedButton() {
+                const selectedCount = $('.select-driver-checkbox:checked').length;
+                $('#selected-count').text(selectedCount);
+                if (selectedCount > 0) {
+                    $('#delete-selected-btn').removeClass('d-none');
+                } else {
+                    $('#delete-selected-btn').addClass('d-none');
+                }
+            }
+
+            // Edit button functionality
+            $('#drivers-table').on('click', '.edit-driver-btn', function() {
+                const driverId = $(this).data('id');
+                $.get(`{{ url('drivers') }}/${driverId}/edit`, function(data) {
+                    // Populate modal with driver data
+                    $('#edit-driver-name').val(data.full_name);
+                    $('#edit-driver-id').val(data.driver_id);
+                    $('#edit-driver-phone').val(data.phone_number);
+                    $('#edit-driver-ssn').val(data.ssn);
+                    $('#edit-driver-license').val(data.license_number);
+                    $('#edit-driver-percentage').val(data.default_percentage);
+                    $('#edit-driver-rental').val(data.default_rental_price);
+                    $('#edit-driver-active').prop('checked', data.active);
+
+                    // Show the modal
+                    $('#edit-driver-modal').modal('show');
+                });
+            });
+
+            // Delete button functionality
+            $('#drivers-table').on('click', '.delete-driver-btn', function() {
+                const driverId = $(this).data('id');
+                Swal.fire({
+                    title: 'Are you sure?',
+                    text: 'You won\'t be able to revert this!',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#3085d6',
+                    cancelButtonColor: '#d33',
+                    confirmButtonText: 'Yes, delete it!'
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: `{{ url('drivers') }}/${driverId}`,
+                            type: 'DELETE',
+                            success: function(response) {
+                                Swal.fire('Deleted!', response.message, 'success');
+                                table.ajax.reload();
+                            },
+                            error: function() {
+                                Swal.fire('Error!',
+                                    'There was an error deleting the driver.',
+                                    'error');
+                            }
+                        });
+                    }
+                });
+            });
+        });
+    </script>
 @endsection
